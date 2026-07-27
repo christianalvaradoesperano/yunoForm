@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Coppel — Checkout con Yuno (Headless + SDK Lite)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --brand:#2540D4;--brand-dark:#1B31A6;--brand-light:#EAEFFF;--brand-border:#B7C4FF;
+  --accent:#FFD400;--bg:#F4F6FB;--surface:#FFFFFF;--surface-2:#F4F6FB;--border:#E3E7F0;
+  --text:#1B1B3A;--muted:#6B7280;--error:#DC2626;--success:#16A34A;--issuer:#004990;
+  --radius-btn:24px;--radius-card:12px;--radius-input:8px;
+  --font:'Poppins',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);color:var(--text);background:var(--bg);min-height:100vh;padding-bottom:56px}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--brand);text-decoration:none}
+.hidden{display:none!important}
+
+/* ── Header ───────────────────────────────── */
+.hdr{background:var(--brand);height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 0 0 40px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo .dots{display:flex;gap:5px}
+.logo .dots i{width:11px;height:11px;border-radius:50%;background:#fff;display:block}
+.logo .dots i:first-child{background:var(--accent)}
+.logo .name{color:#fff;font-weight:800;font-size:30px;letter-spacing:-.5px}
+.cart-btn{background:var(--accent);width:88px;height:72px;display:flex;align-items:center;justify-content:center;border:none}
+.cart-btn svg{width:34px;height:34px}
+
+/* ── Stepper ──────────────────────────────── */
+.stepper{background:var(--surface);padding:26px 0;display:flex;justify-content:center}
+.stepper .track{display:flex;align-items:center;gap:0;width:640px;max-width:90%}
+.stepper .node{display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;z-index:2}
+.stepper .bubble{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#D6DAE6;color:#fff}
+.stepper .node.done .bubble{background:transparent;color:var(--brand)}
+.stepper .node.active .bubble{background:var(--brand);color:#fff}
+.stepper .node small{font-size:14px;color:var(--text);font-weight:500;white-space:nowrap}
+.stepper .line{flex:1;height:6px;background:#E3E7F0;border-radius:4px;margin:0 -6px;position:relative;top:-14px}
+.stepper .line.fill{background:var(--accent)}
+.stepper svg{width:22px;height:22px}
+
+/* ── Layout ───────────────────────────────── */
+.wrap{max-width:1520px;margin:0 auto;padding:26px 40px}
+.grid{display:grid;grid-template-columns:1fr 400px;gap:26px;align-items:start}
+@media(max-width:1080px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border-radius:var(--radius-card);padding:26px 30px;box-shadow:0 1px 3px rgba(20,20,60,.05)}
+.card+.card{margin-top:22px}
+.panel-head{display:flex;align-items:center;gap:14px;margin-bottom:0}
+.panel-head .back{width:26px;height:26px;color:var(--brand);flex:none}
+.panel-head h2{font-size:21px;font-weight:700}
+.section-title{font-size:22px;font-weight:700;margin-bottom:18px}
+
+/* ── Buttons ──────────────────────────────── */
+.btn{background:var(--brand);color:#fff;border:none;border-radius:var(--radius-btn);padding:15px 30px;font-size:16px;font-weight:600;width:100%}
+.btn:hover{background:var(--brand-dark)}
+.btn[disabled]{background:#B9BBC7;cursor:not-allowed}
+.btn-ghost{background:transparent;color:var(--brand);border:1.5px solid var(--brand);border-radius:var(--radius-btn);padding:14px 30px;font-weight:600;width:100%;font-size:16px}
+.btn-row{margin-top:24px}
+
+/* ── Fields ───────────────────────────────── */
+.field{margin-bottom:18px}
+.field label{display:block;font-size:15px;font-weight:600;margin-bottom:7px}
+.field .hint{font-size:12.5px;color:var(--muted);margin-top:6px}
+.inp{width:100%;border:1.5px solid #7B8194;border-radius:var(--radius-input);padding:14px 15px;font-size:15px;font-family:inherit;color:var(--text);background:#fff;outline:none}
+.inp::placeholder{color:#9AA0AE}
+.inp:focus{border-color:var(--brand)}
+.field.invalid .inp{border-color:var(--error)}
+.field .err{display:none;font-size:12.5px;color:var(--error);margin-top:6px}
+.field.invalid .err{display:block}
+.field.invalid .hint{display:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:560px){.two{grid-template-columns:1fr}}
+.chk{display:flex;align-items:center;gap:10px;font-size:15px;margin:6px 0}
+.chk input{width:20px;height:20px;accent-color:var(--brand)}
+
+/* card number field w/ brand + cvv eye */
+.inp-wrap{position:relative;display:flex;align-items:center}
+.inp-wrap .inp{padding-right:46px}
+.brand-badge{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:none;width:44px;height:28px;align-items:center;justify-content:flex-start}
+.has-brand .inp{padding-left:70px}
+.has-brand .brand-badge{display:flex}
+.brand-badge img{max-height:20px;max-width:44px;object-fit:contain;display:block}
+/* Secure Fields mounts — the Yuno iframe provides its own box (styled via SF_STYLES) */
+.sf-wrap{position:relative}
+.sf-mount{min-height:50px}
+.sf-mount iframe{width:100%;border:0}
+.field.invalid .sf-mount iframe{outline:1.5px solid var(--error);border-radius:8px}
+.sf-brand-right{display:none}   /* la marca la muestra el propio iframe de Yuno */
+.sf-eye{position:absolute;right:14px;top:50%;transform:translateY(-50%);z-index:3;background:#fff;border:none;color:var(--brand);width:24px;height:24px;padding:0;cursor:pointer}
+.sf-eye svg{width:22px;height:22px}
+.eye{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--brand);width:22px;height:22px;padding:0}
+.eye svg{width:22px;height:22px}
+
+/* ── Right rail ───────────────────────────── */
+.hola{background:var(--surface);border-left:5px solid var(--brand);border-radius:8px;padding:18px 22px;display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;box-shadow:0 1px 3px rgba(20,20,60,.05)}
+.hola b{font-size:19px}
+.summary h3{font-size:20px;font-weight:700;margin-bottom:16px}
+.sum-box{border:1.5px solid var(--border);border-radius:10px;overflow:hidden}
+.sum-row{display:flex;justify-content:space-between;padding:11px 18px;font-size:15px}
+.sum-row.total{background:var(--surface-2);font-weight:700;border-top:1px solid var(--border)}
+.sum-row .green{color:var(--success)}
+.envinfo{border:1.5px solid var(--brand-border);background:#fff;border-radius:10px;padding:13px 16px;display:flex;gap:10px;align-items:center;font-size:14px;margin-top:16px;color:#1e2a5a}
+.envinfo .i{width:22px;height:22px;background:#4C6FFF;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex:none}
+.prod{display:flex;gap:14px;margin-top:8px}
+.prod .thumb{width:74px;height:74px;border-radius:10px;background:#EDF0F6;display:flex;align-items:center;justify-content:center;font-size:34px;flex:none}
+.prod .pmeta{font-size:14px;line-height:1.5}
+.prod .pmeta .green{color:var(--success)}
+.muted{color:var(--muted)}
+.divider{height:1px;background:var(--border);margin:18px 0}
+
+/* ── Payment hub rows ─────────────────────── */
+.methods{display:flex;flex-direction:column;gap:16px}
+.mrow{border:1.5px solid var(--border);border-radius:12px;padding:20px 22px;display:flex;align-items:center;gap:18px;background:#fff;transition:.12s}
+.mrow.clickable:hover{border-color:var(--brand-border);box-shadow:0 2px 10px rgba(37,64,212,.08)}
+.mrow.clickable{cursor:pointer}
+.mrow.disabled{opacity:.6;background:#FAFBFD}
+.mrow .micon{width:40px;height:34px;display:flex;align-items:center;justify-content:center;flex:none}
+.mrow .micon img{max-width:40px;max-height:32px}
+.mrow .mtxt{flex:1}
+.mrow .mtxt b{font-size:16.5px;font-weight:600;display:block}
+.mrow .mtxt small{color:var(--muted);font-size:13px}
+.mrow .chev{color:#9AA0AE;width:22px;height:22px;flex:none}
+.pill-off{font-size:11px;font-weight:600;color:#9A6B00;background:#FFF6D6;border:1px solid #F2DE9A;padding:3px 9px;border-radius:20px;white-space:nowrap}
+
+/* ── Stored cards ─────────────────────────── */
+.stored{display:flex;flex-direction:column;gap:12px;margin-bottom:6px}
+.scard{border:1.5px solid var(--border);border-radius:12px;padding:15px 18px;display:flex;align-items:center;gap:16px;cursor:pointer;flex-wrap:wrap}
+.scard.sel{border-color:var(--brand);background:var(--brand-light)}
+.scard .salias{font-weight:700;font-size:15px;min-width:140px}
+.scard .sbadge{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--text)}
+.scard .sbadge img{height:18px}
+.scard .svence{color:var(--muted);font-size:13.5px;margin-left:auto}
+.scard .sdelete{color:var(--brand);font-weight:600;font-size:14px;cursor:pointer;flex:none}
+.scard .sdelete:hover{text-decoration:underline}
+.cvv-inline{margin-top:12px;max-width:220px}
+
+/* ── Secure footer ────────────────────────── */
+.pay-note{font-size:15px;color:var(--text);margin-bottom:4px}
+.pay-subnote{font-size:12.5px;color:var(--muted);margin-bottom:20px}
+.secure-foot{background:var(--surface-2);border-radius:12px;padding:22px;text-align:center;margin-top:26px}
+.secure-foot .acc{font-weight:700;margin-bottom:12px}
+.brands{display:flex;gap:14px;justify-content:center;align-items:center;margin-bottom:16px}
+.brands img{height:26px}
+.secure-foot .safe{font-weight:600;margin-bottom:12px;font-size:15px}
+.badges{display:flex;gap:12px;justify-content:center;align-items:center}
+.badge{background:#fff;border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:10px;font-weight:700;color:#555;height:34px;display:flex;align-items:center}
+
+/* ── Identify / result ────────────────────── */
+.center-wrap{max-width:520px;margin:40px auto;text-align:center}
+.center-wrap h1{font-size:26px;font-weight:800;margin-bottom:8px}
+.center-wrap p{color:var(--muted);margin-bottom:26px}
+.idcards{display:flex;flex-direction:column;gap:16px;text-align:left}
+.idcard{border:1.5px solid var(--border);border-radius:12px;padding:22px;display:flex;gap:16px;align-items:center;cursor:pointer;background:#fff}
+.idcard:hover{border-color:var(--brand);box-shadow:0 2px 12px rgba(37,64,212,.1)}
+.idcard .ic{width:46px;height:46px;border-radius:50%;background:var(--brand-light);display:flex;align-items:center;justify-content:center;font-size:22px;flex:none}
+.idcard b{font-size:17px}
+.idcard small{color:var(--muted);font-size:13px}
+.result-icon{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;font-size:44px}
+.result-icon.ok{background:#DCFCE7;color:var(--success)}
+.result-icon.pend{background:#FEF3C7;color:#B45309}
+.result-icon.err{background:#FEE2E2;color:var(--error)}
+.result-status{font-size:13px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;padding:5px 14px;border-radius:20px;display:inline-block;margin-top:10px}
+.result-status.ok{background:#DCFCE7;color:#166534}
+.result-status.pend{background:#FEF3C7;color:#92400E}
+.result-status.err{background:#FEE2E2;color:#991B1B}
+
+/* ── Overlay (3DS / SDK actions) ──────────── */
+.overlay{position:fixed;inset:0;background:rgba(20,20,50,.55);display:flex;align-items:center;justify-content:center;z-index:200}
+.overlay .obox{background:#fff;border-radius:14px;padding:0;width:420px;max-width:92%;overflow:hidden}
+.obox .ohead{background:var(--issuer);color:#fff;padding:18px 22px;font-weight:700}
+.obox .obody{padding:24px}
+.spinner{width:34px;height:34px;border:4px solid var(--brand-light);border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;margin:8px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+#yuno-payment-form,#yuno-action-form{margin-top:8px}
+
+/* ── APM cash rows: logos, selection, legend ─────────────── */
+.mrow-col .micon{width:auto;min-width:130px;justify-content:flex-start}
+.mrow-col .micon img{max-width:96px;max-height:30px;object-fit:contain}
+.mrow-body{flex:1}
+.mrow.sel{border-color:var(--brand);border-width:2px}
+.mrow-legend{display:none;font-size:13px;color:var(--text);line-height:1.5;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);width:100%}
+.mrow.sel .mrow-legend,.mrow.shownote .mrow-legend{display:block}
+.mrow-legend b{color:var(--text)}
+.mrow-body{flex:1}
+.mrow.mrow-col{flex-wrap:wrap}
+.logo-badge{display:inline-flex;align-items:center;font-weight:800;font-size:15px;letter-spacing:-.3px}
+.logo-oxxo{color:#fff;background:#E30613;border:2px solid #E30613;border-radius:4px;padding:1px 6px;font-style:italic}
+.logo-tienda{color:var(--brand)}
+.logo-bancoppel{color:#0A3D91;background:#FFD400;border-radius:3px;padding:1px 7px}
+.logo-banks{display:flex;gap:8px;align-items:center;font-size:12px;font-weight:700;color:#333}
+.logo-farmacia{color:#C8102E;font-weight:800;font-size:13px}
+.logo-7e{font-weight:800;font-size:13px}
+.logo-7e .g{color:#008C48}.logo-7e .o{color:#F58220}.logo-7e .r{color:#ED1C24}
+
+/* ── Voucher / thank-you (Coppel style) ──────────────────── */
+.vhero{background:var(--brand);color:#fff;text-align:center;padding:44px 20px 40px;position:relative;overflow:hidden}
+.vcheck{width:56px;height:56px;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center;margin:0 auto 20px;border:2px solid rgba(255,255,255,.5)}
+.vhero h2{font-size:22px;font-weight:700;max-width:620px;margin:0 auto 24px}
+.vficha{background:#fff;border-radius:12px;max-width:560px;margin:0 auto 24px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.vficha iframe{width:100%;height:660px;border:0;display:block}
+.vficha .ficha-data{color:var(--text);text-align:left;padding:24px}
+.vinstr{font-size:14.5px;max-width:640px;margin:0 auto 14px;line-height:1.6;opacity:.96}
+.btn-white{background:#fff;color:var(--brand);border:none;border-radius:24px;padding:14px 40px;font-size:16px;font-weight:700;margin-top:14px;cursor:pointer}
+.btn-white:hover{background:#f0f2ff}
+
+/* ── Inspector drawer ─────────────────────── */
+.insp{position:fixed;bottom:0;left:0;right:0;z-index:150;font-family:'SF Mono',ui-monospace,Menlo,monospace}
+.insp-bar{background:#0F1424;color:#fff;height:44px;display:flex;align-items:center;gap:14px;padding:0 18px;cursor:pointer;border-top:2px solid var(--accent)}
+.insp-bar .dot{width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.insp-bar b{font-size:13px;font-weight:600;font-family:var(--font)}
+.insp-bar .count{background:#2A3350;border-radius:12px;font-size:11px;padding:2px 9px}
+.insp-bar .chev{margin-left:auto;transition:.2s}
+.insp.open .insp-bar .chev{transform:rotate(180deg)}
+.insp-body{display:none;background:#0B0F1C;max-height:38vh;overflow-y:auto;padding:14px 18px}
+.insp.open .insp-body{display:block}
+.insp-empty{color:#5B647F;font-size:12.5px;padding:14px 4px;font-family:var(--font)}
+.entry{border:1px solid #1E2743;border-radius:8px;margin-bottom:10px;overflow:hidden}
+.entry .ehead{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;background:#141B30}
+.entry .layer{font-size:9.5px;font-weight:700;letter-spacing:.4px;padding:2px 7px;border-radius:4px;text-transform:uppercase}
+.layer.client{background:#0E2A4A;color:#5FB4FF}
+.layer.sdk{background:#3A2A08;color:#FFC24B}
+.layer.api{background:#0C3320;color:#54D993}
+.layer.event{background:#2E1A47;color:#C89BFF}
+.st.INVÁLIDO,.st.OK{font-size:10px}
+.entry .elabel{color:#E8ECF7;font-size:12.5px;font-weight:600;font-family:var(--font)}
+.entry .ep{color:#8891AD;font-size:11px}
+.entry .st{margin-left:auto;font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px}
+.st.s2{background:#0C3320;color:#54D993}.st.s4,.st.s5{background:#3A0C0C;color:#FF8080}.st.sc{background:#0E2440;color:#5FB4FF}
+.entry .ebody{display:none;border-top:1px solid #1E2743}
+.entry.open .ebody{display:grid;grid-template-columns:1fr 1fr}
+@media(max-width:720px){.entry.open .ebody{grid-template-columns:1fr}}
+.entry .col{padding:11px 13px}
+.entry .col+.col{border-left:1px solid #1E2743}
+.entry .col h6{color:#6B7492;font-size:10px;letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px;font-family:var(--font)}
+.entry pre{color:#C6CEE6;font-size:11px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.insp-hint{color:#5B647F;font-size:11px;font-family:var(--font);margin-left:6px}
+.insp-dock{margin-left:auto;background:#2A3350;color:#fff;border:none;border-radius:6px;padding:5px 10px;font-size:11px;font-family:var(--font);font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px}
+.insp-dock:hover{background:#3A4568}
+.insp-bar .chev{margin-left:10px}
+/* Right-docked (vertical) mode — better for long payloads */
+.insp.dock-right{top:0;bottom:0;left:auto;right:0;width:480px;max-width:94vw;border-top:none;border-left:2px solid var(--accent);display:flex;flex-direction:column}
+.insp.dock-right .insp-bar{border-top:none;flex:none}
+.insp.dock-right .insp-hint{display:none}
+.insp.dock-right .insp-body{max-height:none;flex:1}
+.insp.dock-right.open .insp-body{display:block}
+.insp.dock-right .entry.open .ebody{grid-template-columns:1fr}
+.insp.dock-right .entry .col+.col{border-left:none;border-top:1px solid #1E2743}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="hdr">
+  <div class="logo"><span class="dots"><i></i><i></i><i></i></span><span class="name">Coppel</span></div>
+  <button class="cart-btn" title="Carrito">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#1B1B3A" stroke-width="1.8"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2 3h3l2.4 12.3a1.5 1.5 0 0 0 1.5 1.2h8.3a1.5 1.5 0 0 0 1.5-1.2L21.5 7H6"/></svg>
+  </button>
+</header>
+
+<!-- Stepper -->
+<div class="stepper" id="stepper">
+  <div class="track">
+    <div class="node" id="stp-1"><div class="bubble">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg>
+    </div><small>Datos de entrega</small></div>
+    <div class="line" id="stp-line"></div>
+    <div class="node" id="stp-2"><div class="bubble">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+    </div><small>Formas de pago</small></div>
+  </div>
+</div>
+
+<main id="app">
+
+<!-- ══ SCREEN: CART ══ -->
+<section class="screen" data-screen="cart">
+  <div class="wrap" style="max-width:1200px">
+    <h1 style="font-size:28px;font-weight:800;margin-bottom:22px">Mi carrito</h1>
+    <div class="grid" style="grid-template-columns:1fr 380px">
+      <div class="card">
+        <div class="envinfo" style="margin:0 0 20px"><span class="i">i</span> La fecha de entrega puede variar</div>
+        <div class="prod" style="align-items:flex-start">
+          <div class="thumb" style="width:120px;height:120px;font-size:52px">👟</div>
+          <div class="pmeta" style="flex:1">
+            <b style="font-size:16px">Tenis para Correr Adidas Galaxy 7 para Hombre</b>
+            <div style="margin:8px 0"><span class="pill-off" style="background:#FFF6D6">●● Vendido por Coppel</span></div>
+            <div class="muted">Talla: 30 &nbsp;·&nbsp; Cantidad: 1</div>
+            <div style="margin-top:10px"><span style="color:var(--success);font-weight:600">Disponible</span></div>
+            <div style="margin-top:10px;color:var(--brand);font-weight:600">🚚 Disponible solo a domicilio</div>
+            <div style="color:var(--success);font-size:13px;margin-top:4px">Llega el 03 de agosto</div>
+          </div>
+          <div style="text-align:right">
+            <div style="color:#E11D48;font-weight:800;font-size:22px">$960</div>
+            <div class="muted" style="text-decoration:line-through;font-size:14px">$1,599</div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card summary">
+          <h3>Resumen de tu compra</h3>
+          <div class="sum-box">
+            <div class="sum-row"><span>Subtotal (1 producto)</span><span>$1,599</span></div>
+            <div class="sum-row"><span>Descuento</span><span>-$639</span></div>
+            <div class="sum-row"><span>Envío</span><span class="green">Gratis</span></div>
+            <div class="sum-row total"><span>Total de contado (IVA incluido)</span><span>$960</span></div>
+          </div>
+          <div class="envinfo"><span class="i">i</span> Tu envío es gratis a partir de $499</div>
+          <button class="btn btn-row" data-go="identify">Continuar compra</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ SCREEN: IDENTIFY ══ -->
+<section class="screen hidden" data-screen="identify">
+  <div class="center-wrap">
+    <h1>¿Cómo quieres continuar?</h1>
+    <p>Inicia sesión para usar tus datos y tarjetas guardadas, o continúa como invitado.</p>
+    <div class="idcards">
+      <div class="idcard" id="id-registered">
+        <div class="ic">👤</div>
+        <div><b>Iniciar sesión</b><br><small>Usa tu cuenta Coppel — tarjetas guardadas, dirección y datos listos.</small></div>
+      </div>
+      <div class="idcard" id="id-guest">
+        <div class="ic">🛒</div>
+        <div><b>Continuar como invitado</b><br><small>Sin cuenta. Ingresas tus datos y pagas sin guardar la tarjeta.</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══ SCREEN: DELIVERY ══ -->
+<section class="screen hidden" data-screen="delivery">
+  <div class="wrap"><div class="grid">
+    <div>
+      <div class="card">
+        <div class="panel-head"><svg class="back" data-go="identify" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="cursor:pointer"><path d="M15 18l-6-6 6-6"/></svg><h2>Indica los datos de entrega</h2></div>
+      </div>
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px"><span style="color:var(--brand)">🚚</span><b>Para recibir a domicilio</b></div>
+        <div class="divider" style="margin-top:0"></div>
+        <!-- registered: saved address -->
+        <div id="addr-registered">
+          <div class="prod"><div class="thumb">👟</div></div>
+          <div style="border:1.5px solid var(--brand-border);border-radius:10px;padding:18px;margin-top:16px">
+            <b>Carlos Medina</b>
+            <p class="muted" style="margin-top:8px;line-height:1.6">Av. Insurgentes Centro 37, 0, SAN RAFAEL, Entre Av. Insurgentes Centro y Tomas Alva Edison, 06470, CIUDAD DE MEXICO, CIUDAD DE MEXICO</p>
+            <div style="text-align:right;margin-top:6px"><a>Editar</a></div>
+          </div>
+          <label class="chk" style="margin-top:16px"><input type="checkbox"> Alguien más recibirá mi pedido</label>
+        </div>
+        <!-- guest: address form -->
+        <div id="addr-guest" class="hidden">
+          <div class="two">
+            <div class="field"><label>Código postal*</label><input class="inp" value="06470"></div>
+            <div class="field"><label>Estado*</label><input class="inp" value="CIUDAD DE MEXICO"></div>
+          </div>
+          <div class="two">
+            <div class="field"><label>Colonia*</label><input class="inp" value="SAN RAFAEL"></div>
+            <div class="field"><label>Calle*</label><input class="inp" placeholder="Av. Insurgentes Centro 37"></div>
+          </div>
+          <div class="two">
+            <div class="field"><label>Número exterior</label><input class="inp" placeholder="Ej. 50"></div>
+            <div class="field"><label>Número interior</label><input class="inp" placeholder="Ej. 16 B"></div>
+          </div>
+          <div class="field"><label>Referencias del domicilio*</label><input class="inp" placeholder="Detalles de la fachada u otra referencia"></div>
+        </div>
+      </div>
+      <div class="card"><button class="btn" id="delivery-next">Ir a formas de pago</button></div>
+    </div>
+    <div data-rail></div>
+  </div></div>
+</section>
+
+<!-- ══ SCREEN: PERSONAL (guest) ══ -->
+<section class="screen hidden" data-screen="personal">
+  <div class="wrap"><div class="grid">
+    <div>
+      <div class="card">
+        <div class="panel-head"><svg class="back" data-go="delivery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="cursor:pointer"><path d="M15 18l-6-6 6-6"/></svg><h2>Agrega tus datos personales</h2></div>
+      </div>
+      <div class="card">
+        <p class="pay-subnote">Los campos con asterisco (*) son obligatorios</p>
+        <div class="two">
+          <div class="field"><label>Nombre*</label><input class="inp" id="g-first" value="Carlos"></div>
+          <div class="field"><label>Apellidos*</label><input class="inp" id="g-last" value="Medina"></div>
+        </div>
+        <div class="two">
+          <div class="field"><label>Teléfono de contacto*</label><input class="inp" id="g-phone" value="3112221111"></div>
+          <div class="field"><label>Correo electrónico*</label><input class="inp" id="g-email" value="carlos.medina@y.uno"></div>
+        </div>
+        <label class="chk"><input type="checkbox" checked> He leído y acepto los <a>Términos y condiciones</a></label>
+        <label class="chk"><input type="checkbox" checked> He leído y acepto el <a>Aviso de privacidad</a></label>
+        <button class="btn btn-row" id="personal-next">Confirmar mis datos</button>
+      </div>
+    </div>
+    <div data-rail></div>
+  </div></div>
+</section>
+
+<!-- ══ SCREEN: PAYMENT HUB ══ -->
+<section class="screen hidden" data-screen="hub">
+  <div class="wrap"><div class="grid">
+    <div>
+      <div class="card">
+        <div class="panel-head"><svg class="back" data-go="delivery" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="cursor:pointer"><path d="M15 18l-6-6 6-6"/></svg><h2>Elige cómo quieres pagar</h2></div>
+      </div>
+      <div class="card">
+        <div class="methods" id="hub-methods"><div class="spinner"></div></div>
+      </div>
+    </div>
+    <div data-rail></div>
+  </div></div>
+</section>
+
+<!-- ══ SCREEN: CARD (Headless) ══ -->
+<section class="screen hidden" data-screen="card">
+  <div class="wrap"><div class="grid">
+    <div>
+      <div class="card">
+        <div class="panel-head"><svg class="back" data-go="hub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="cursor:pointer"><path d="M15 18l-6-6 6-6"/></svg><h2>Seleccione o añada los datos de su tarjeta</h2></div>
+      </div>
+      <div class="card">
+        <p class="pay-note">Paga de forma segura con un CVV dinámico, genéralo con tu app bancaria</p>
+        <p class="pay-subnote">Los campos con asterisco (*) son obligatorios</p>
+
+        <!-- stored cards (registered only) -->
+        <div id="stored-wrap" class="hidden">
+          <div class="stored" id="stored-list"></div>
+          <div class="cvv-inline field hidden" id="stored-cvv-field">
+            <label>Código CVV*</label>
+            <div class="inp-wrap"><input class="inp" id="stored-cvv" inputmode="numeric" placeholder="***" maxlength="4"></div>
+          </div>
+          <a id="add-new-toggle" style="display:inline-block;margin:6px 0 18px;font-weight:600">+ Agregar nueva tarjeta</a>
+        </div>
+
+        <!-- add-new form -->
+        <div id="addform">
+          <div class="field" id="f-alias-wrap">
+            <label>Alias de tarjeta</label>
+            <input class="inp" id="f-alias" placeholder="Ej. Tarjeta hermano" maxlength="28">
+            <div class="hint">Puedes agregar un alias de máximo 28 caracteres para identificar más rápido tu tarjeta</div>
+          </div>
+          <div class="field" id="f-number-wrap">
+            <label>Número de tarjeta*</label>
+            <div class="sf-wrap"><div id="sf-pan" class="sf-mount"></div><span class="brand-badge sf-brand-right" id="sf-brand"></span></div>
+            <div class="err" id="sf-err-pan">Revisa que el número de tu tarjeta esté completo</div>
+          </div>
+          <div class="two">
+            <div class="field" id="f-name-wrap">
+              <label>Nombre completo del titular*</label>
+              <input class="inp" id="sf-name" autocomplete="cc-name" placeholder="Ej. Mariana Silvana Sosa Valenzuela">
+              <div class="err" id="sf-err-name">Escribe el nombre completo del titular</div>
+            </div>
+            <div class="field" id="f-exp-wrap">
+              <label>Fecha de vencimiento (MM/AA)*</label>
+              <div id="sf-exp" class="sf-mount"></div>
+              <div class="err" id="sf-err-exp">Escribe la fecha de vencimiento</div>
+            </div>
+          </div>
+          <div class="two">
+            <div class="field" id="f-cvv-wrap">
+              <label>Código CVV*</label>
+              <div class="sf-wrap"><div id="sf-cvv" class="sf-mount"></div>
+                <button class="eye sf-eye" id="cvv-eye" type="button" title="Mostrar/ocultar">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button></div>
+              <div class="err" id="sf-err-cvv">Escribe el CVV</div>
+              <a id="cvv-help" style="font-size:13px;display:inline-block;margin-top:6px">¿Dónde encuentro el CVV?</a>
+            </div>
+            <div id="sf-installments-wrap" class="field" style="display:none">
+              <label>Meses sin intereses</label>
+              <select class="inp" id="sf-installments"></select>
+            </div>
+          </div>
+          <label class="chk" id="save-wrap" style="margin-top:4px"><input type="checkbox" id="f-save"> Guardar tarjeta</label>
+        </div>
+
+        <button class="btn btn-row" id="card-pay" disabled>Finalizar compra</button>
+        <div id="yuno-action-form"></div>   <!-- SDK renderiza aquí el 3DS -->
+        <div id="sdk-error" class="err" style="display:none;text-align:center;margin-top:10px"></div>
+
+        <div class="secure-foot">
+          <div class="acc">Aceptamos</div>
+          <div class="brands">
+            <img alt="Visa" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 16'><rect width='48' height='16' rx='2' fill='%231A1F71'/><text x='24' y='12' font-family='Arial' font-size='11' font-weight='bold' fill='white' text-anchor='middle'>VISA</text></svg>">
+            <img alt="Mastercard" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 30'><circle cx='19' cy='15' r='11' fill='%23EB001B'/><circle cx='29' cy='15' r='11' fill='%23F79E1B' fill-opacity='0.9'/></svg>">
+            <img alt="Amex" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 16'><rect width='48' height='16' rx='2' fill='%23006FCF'/><text x='24' y='12' font-family='Arial' font-size='8' font-weight='bold' fill='white' text-anchor='middle'>AMEX</text></svg>">
+          </div>
+          <div class="safe">Tus pagos están seguros con Coppel</div>
+          <div class="badges"><span class="badge">Coppel</span><span class="badge">GlobalSign</span><span class="badge">cybersource</span></div>
+        </div>
+      </div>
+    </div>
+    <div data-rail></div>
+  </div></div>
+</section>
+
+<!-- ══ SCREEN: APM (SDK Lite — efectivo / establecimiento y PayPal) ══ -->
+<section class="screen hidden" data-screen="apm">
+  <div class="wrap"><div class="grid">
+    <div>
+      <div class="card">
+        <div class="panel-head"><svg class="back" data-go="hub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="cursor:pointer"><path d="M15 18l-6-6 6-6"/></svg><h2 id="apm-title">Selecciona un establecimiento para pagar</h2></div>
+      </div>
+      <div class="card">
+        <div class="section-title hidden" id="apm-subtitle" style="font-size:19px">Selecciona un establecimiento</div>
+        <div class="methods" id="apm-cash-list"></div>
+        <div id="yuno-payment-form" style="margin-top:8px"></div>
+        <div id="yuno-action-form" style="display:none"></div>
+        <div id="apm-loading" class="hidden" style="text-align:center;padding:20px"><div class="spinner"></div></div>
+      </div>
+      <div class="card" id="apm-pay-card"><button class="btn btn-row" id="apm-pay" disabled>Finalizar compra</button></div>
+    </div>
+    <div data-rail></div>
+  </div></div>
+</section>
+
+<!-- ══ SCREEN: VOUCHER / GRACIAS (efectivo) ══ -->
+<section class="screen hidden" data-screen="voucher">
+  <div class="vhero">
+    <div class="vcheck">✓</div>
+    <h2 id="v-hero-title">Paga en OXXO con este código de barras o este número de referencia</h2>
+    <div class="vficha" id="v-ficha"></div>
+    <p class="vinstr">Di a la persona en Caja que realizarás el pago de un pedido de Coppel a nombre de <b>Yuno</b>.</p>
+    <p class="vinstr">Después de pagar, recibirás un correo o un SMS con el número de seguimiento de tu compra. Si tienes dudas o no los recibes en máximo 48 horas, comunícate al 559 500 0001 o al chat de ayuda con tu número de pedido.</p>
+    <button class="btn-white" id="v-save">Guardar ficha de pago</button>
+  </div>
+  <div class="wrap"><div class="grid">
+    <div>
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="muted" style="font-size:14px">Número de pedido</span>
+          <b id="v-order" style="font-size:17px"></b>
+        </div>
+        <div class="envinfo" style="margin-top:12px"><span class="i">i</span> Este número te servirá para dudas o aclaraciones de tu compra</div>
+      </div>
+      <div class="card">
+        <h3 style="font-size:19px;font-weight:700;margin-bottom:14px">Forma de pago</h3>
+        <div id="v-forma" style="font-size:15px">Compra de contado en OXXO</div>
+      </div>
+    </div>
+    <div data-rail></div>
+  </div></div>
+</section>
+
+<!-- ══ SCREEN: RESULT ══ -->
+<section class="screen hidden" data-screen="result">
+  <div class="center-wrap card" style="padding:44px 34px">
+    <div class="result-icon ok" id="res-icon">✓</div>
+    <h1 id="res-title">¡Pago aprobado!</h1>
+    <p id="res-msg" style="margin-bottom:6px">Tu compra se procesó correctamente.</p>
+    <div class="result-status ok" id="res-status">APROBADO</div>
+    <div style="margin-top:22px;font-size:13px;color:var(--muted)" id="res-detail"></div>
+    <button class="btn btn-row" style="margin-top:26px;max-width:280px;margin-left:auto;margin-right:auto" data-go="cart">Volver al inicio</button>
+  </div>
+</section>
+
+</main>
+
+<!-- Live inspector -->
+<div class="insp" id="insp">
+  <div class="insp-bar" id="insp-bar">
+    <span class="dot"></span><b>Yuno · Peticiones en vivo</b>
+    <span class="count" id="insp-count">0</span>
+    <span class="insp-hint">Se llena conforme avanzas en el pago</span>
+    <button class="insp-dock" id="insp-dock" title="Cambiar posición del panel"><span id="insp-dock-label">Ver a la derecha</span></button>
+    <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" style="width:18px;height:18px"><path d="M18 15l-6-6-6 6"/></svg>
+  </div>
+  <div class="insp-body" id="insp-body"><div class="insp-empty">Aún no hay peticiones. Avanza en el checkout para ver las llamadas reales a Yuno (request y response).</div></div>
+</div>
+
+<script src="https://sdk-web.y.uno/v1.5/main.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
