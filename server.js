@@ -278,7 +278,7 @@ app.post('/api/pay', async (req, res) => {
    // const r = await yuno('POST', '/v1/payments', body, { idem: crypto.randomUUID(), label: 'Create Payment' })
    // debug.push(r.debug)
    // res.json({ ...r.data, _debug: debug })
-   console.error('Payment')
+    res.status(502).json({ error: err.message, detail: err.body, _debug: debug })
   } catch (err) {
     console.error('[/api/pay]', err.message)
     if (err.debug) debug.push(err.debug)
