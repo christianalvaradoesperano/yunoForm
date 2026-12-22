@@ -275,9 +275,10 @@ app.post('/api/pay', async (req, res) => {
         ...(guest.phone ? { phone: { country_code: guest.phoneCountryCode || '52', number: guest.phone } } : {}),
       }
     }
-    const r = await yuno('POST', '/v1/payments', body, { idem: crypto.randomUUID(), label: 'Create Payment' })
-    debug.push(r.debug)
-    res.json({ ...r.data, _debug: debug })
+   // const r = await yuno('POST', '/v1/payments', body, { idem: crypto.randomUUID(), label: 'Create Payment' })
+   // debug.push(r.debug)
+   // res.json({ ...r.data, _debug: debug })
+   console.error('Payment')
   } catch (err) {
     console.error('[/api/pay]', err.message)
     if (err.debug) debug.push(err.debug)
